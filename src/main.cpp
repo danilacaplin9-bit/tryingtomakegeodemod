@@ -4,12 +4,11 @@
 
 using namespace geode::prelude;
 
-// Состояние прокси и локальный адрес (подходит для ByeByeDPI в режиме Proxy)
 static bool g_proxyEnabled = false;
 static std::string g_proxyAddress = "127.0.0.1";
 static uint16_t g_proxyPort = 1080;
 
-// Перехват всех сетевых запросов игры и отправка их через прокси, если он включён
+// Перехват сетевых запросов игры и отправка через локальный прокси
 $execute {
     new EventListener<EventFilter<web::WebRequestInterceptEvent>>(+[](web::WebRequestInterceptEvent* event) {
         if (g_proxyEnabled) {
@@ -23,7 +22,6 @@ $execute {
     });
 }
 
-// Всплывающее окно управления прокси внутри Geometry Dash
 class ProxyPopup : public geode::Popup<> {
 protected:
     CCLabelBMFont* m_statusLabel = nullptr;
@@ -34,24 +32,22 @@ protected:
 
         auto winSize = m_mainLayer->getContentSize();
 
-        // Текст статуса
         m_statusLabel = CCLabelBMFont::create(
-            g_proxyEnabled ? "Статус: ВКЛЮЧЕН" : "Статус: ВЫКЛЮЧЕН",
+            g_proxyEnabled ? "Status: ON" : "Status: OFF",
             "bigFont.fnt"
         );
-        m_statusLabel->setScale(0.55f);
+        m_statusLabel->setScale(0.6f);
         m_statusLabel->setColor(g_proxyEnabled ? ccColor3B{100, 255, 100} : ccColor3B{255, 100, 100});
         m_statusLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f + 22.f});
         m_mainLayer->addChild(m_statusLabel);
 
-        // Отображение адреса прокси
-        std::string fullAddr = fmt::format("SOCKS5: {}:{}", g_proxyAddress, g_proxyPort);
+        // Исправленная строка без fmt::format
+        std::string fullAddr = "SOCKS5: " + g_proxyAddress + ":" + std::to_string(g_proxyPort);
         auto addrLabel = CCLabelBMFont::create(fullAddr.c_str(), "goldFont.fnt");
-        addrLabel->setScale(0.45f);
+        addrLabel->setScale(0.5f);
         addrLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f - 5.f});
         m_mainLayer->addChild(addrLabel);
 
-        // Кнопка-переключатель (галочка в стиле GD)
         auto onSpr = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
         auto offSpr = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
 
@@ -74,12 +70,9 @@ protected:
 
     void onToggleProxy(CCObject*) {
         g_proxyEnabled = !g_proxyEnabled;
-
-        // Сохраняем состояние, чтобы при перезапуске игры оно не сбрасывалось
         Mod::get()->setSavedValue<bool>("proxy-enabled", g_proxyEnabled);
 
-        // Обновляем надпись и её цвет в окне
-        m_statusLabel->setString(g_proxyEnabled ? "Статус: ВКЛЮЧЕН" : "Статус: ВЫКЛЮЧЕН");
+        m_statusLabel->setString(g_proxyEnabled ? "Status: ON" : "Status: OFF");
         m_statusLabel->setColor(g_proxyEnabled ? ccColor3B{100, 255, 100} : ccColor3B{255, 100, 100});
     }
 
@@ -95,14 +88,12 @@ public:
     }
 };
 
-// Добавляем голубую кнопку в нижнее меню главного экрана
 class $modify(VPNMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
         g_proxyEnabled = Mod::get()->getSavedValue<bool>("proxy-enabled", false);
 
-        // Загружаем твой спрайт или используем встроенную голубую кнопку GD
         auto spr = CCSprite::create("vpn_button.png"_spr);
         if (!spr) {
             spr = CircleButtonSprite::createWithSpriteFrameName(
