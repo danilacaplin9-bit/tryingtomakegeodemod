@@ -5,15 +5,15 @@
 using namespace geode::prelude;
 
 static bool g_proxyEnabled = false;
-static std::string g_proxyAddress = "127.0.0.1";
+static std::string g_proxyHost = "127.0.0.1";
 static uint16_t g_proxyPort = 1080;
 
-// Перехват сетевых запросов игры и отправка через локальный прокси
-$execute {
-    new EventListener<EventFilter<web::WebRequestInterceptEvent>>(+[](web::WebRequestInterceptEvent* event) {
+// Перехват сетевых запросов игры (синтаксис Geode v6)
+$on_mod(Loaded) {
+    static auto hook = web::WebRequestInterceptEvent().listen([](auto& req) {
         if (g_proxyEnabled) {
-            event->getRequest()->proxyOpts(web::ProxyOpts{
-                .address = g_proxyAddress,
+            req.proxyOpts(web::ProxyOpts{
+                .address = g_proxyHost,
                 .port = g_proxyPort,
                 .type = web::ProxyType::SOCKS5
             });
@@ -22,73 +22,69 @@ $execute {
     });
 }
 
-class ProxyPopup : public geode::Popup<> {
+// Окно переключателя (без шаблона <> для Geode v6)
+class VpnMenuPopup : public geode::Popup {
 protected:
-    CCLabelBMFont* m_statusLabel = nullptr;
-    CCMenuItemToggler* m_toggleBtn = nullptr;
+    CCLabelBMFont* m_label = nullptr;
 
-    bool setup() override {
+    bool init() {
+        if (!Popup::init(260.f, 170.f)) return false;
+
         this->setTitle("VPN / Proxy");
+        auto sz = m_mainLayer->getContentSize();
 
-        auto winSize = m_mainLayer->getContentSize();
-
-        m_statusLabel = CCLabelBMFont::create(
+        m_label = CCLabelBMFont::create(
             g_proxyEnabled ? "Status: ON" : "Status: OFF",
             "bigFont.fnt"
         );
-        m_statusLabel->setScale(0.6f);
-        m_statusLabel->setColor(g_proxyEnabled ? ccColor3B{100, 255, 100} : ccColor3B{255, 100, 100});
-        m_statusLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f + 22.f});
-        m_mainLayer->addChild(m_statusLabel);
+        m_label->setScale(0.6f);
+        m_label->setColor(g_proxyEnabled ? ccColor3B{100, 255, 100} : ccColor3B{255, 100, 100});
+        m_label->setPosition({sz.width / 2.f, sz.height / 2.f + 22.f});
+        m_mainLayer->addChild(m_label);
 
-        // Исправленная строка без fmt::format
-        std::string fullAddr = "SOCKS5: " + g_proxyAddress + ":" + std::to_string(g_proxyPort);
-        auto addrLabel = CCLabelBMFont::create(fullAddr.c_str(), "goldFont.fnt");
-        addrLabel->setScale(0.5f);
-        addrLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f - 5.f});
-        m_mainLayer->addChild(addrLabel);
+        std::string info = "SOCKS5 " + g_proxyHost + ":" + std::to_string(g_proxyPort);
+        auto sub = CCLabelBMFont::create(info.c_str(), "goldFont.fnt");
+        sub->setScale(0.5f);
+        sub->setPosition({sz.width / 2.f, sz.height / 2.f - 5.f});
+        m_mainLayer->addChild(sub);
 
-        auto onSpr = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
-        auto offSpr = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-
-        m_toggleBtn = CCMenuItemToggler::create(
-            offSpr,
-            onSpr,
+        auto toggler = CCMenuItemToggler::create(
+            CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png"),
+            CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png"),
             this,
-            menu_selector(ProxyPopup::onToggleProxy)
+            menu_selector(VpnMenuPopup::onSwitch)
         );
-        m_toggleBtn->toggle(g_proxyEnabled);
-        m_toggleBtn->setPosition({winSize.width / 2.f, 45.f});
+        toggler->toggle(g_proxyEnabled);
+        toggler->setPosition({sz.width / 2.f, 45.f});
 
         auto menu = CCMenu::create();
         menu->setPosition({0.f, 0.f});
-        menu->addChild(m_toggleBtn);
+        menu->addChild(toggler);
         m_mainLayer->addChild(menu);
 
         return true;
     }
 
-    void onToggleProxy(CCObject*) {
+    void onSwitch(CCObject*) {
         g_proxyEnabled = !g_proxyEnabled;
         Mod::get()->setSavedValue<bool>("proxy-enabled", g_proxyEnabled);
-
-        m_statusLabel->setString(g_proxyEnabled ? "Status: ON" : "Status: OFF");
-        m_statusLabel->setColor(g_proxyEnabled ? ccColor3B{100, 255, 100} : ccColor3B{255, 100, 100});
+        m_label->setString(g_proxyEnabled ? "Status: ON" : "Status: OFF");
+        m_label->setColor(g_proxyEnabled ? ccColor3B{100, 255, 100} : ccColor3B{255, 100, 100});
     }
 
 public:
-    static ProxyPopup* create() {
-        auto ret = new ProxyPopup();
-        if (ret && ret->initAnchored(260.f, 170.f)) {
-            ret->autorelease();
-            return ret;
+    static VpnMenuPopup* create() {
+        auto p = new VpnMenuPopup();
+        if (p && p->init()) {
+            p->autorelease();
+            return p;
         }
-        CC_SAFE_DELETE(ret);
+        CC_SAFE_DELETE(p);
         return nullptr;
     }
 };
 
-class $modify(VPNMenuLayer, MenuLayer) {
+class $modify(MyVpnMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
@@ -100,29 +96,23 @@ class $modify(VPNMenuLayer, MenuLayer) {
                 "gj_linkBtn_001.png", 1.f, CircleBaseColor::Cyan, CircleBaseSize::MediumAlt
             );
         } else {
-            float targetSize = 48.f;
             float maxSide = std::max(spr->getContentSize().width, spr->getContentSize().height);
-            if (maxSide > 0.f) {
-                spr->setScale(targetSize / maxSide);
-            }
+            if (maxSide > 0.f) spr->setScale(48.f / maxSide);
         }
 
         auto btn = CCMenuItemSpriteExtra::create(
-            spr,
-            this,
-            menu_selector(VPNMenuLayer::onOpenProxyMenu)
+            spr, this, menu_selector(MyVpnMenuLayer::onBtnClick)
         );
-        btn->setID("vpn-proxy-button"_spr);
+        btn->setID("vpn-proxy-btn"_spr);
 
-        if (auto bottomMenu = this->getChildByID("bottom-menu")) {
-            bottomMenu->addChild(btn);
-            bottomMenu->updateLayout();
+        if (auto bottom = this->getChildByID("bottom-menu")) {
+            bottom->addChild(btn);
+            bottom->updateLayout();
         }
-
         return true;
     }
 
-    void onOpenProxyMenu(CCObject*) {
-        ProxyPopup::create()->show();
+    void onBtnClick(CCObject*) {
+        VpnMenuPopup::create()->show();
     }
 };
