@@ -1,20 +1,17 @@
 {
-    "geode": "4.0.1",
+    "geode": "6.1.0",
     "gd": {
-        "win": "2.2074",
-        "android": "2.2074",
-        "mac": "2.2074"
+        "win": "2.2091",
+        "android": "2.2091",
+        "mac": "2.2091",
+        "ios": "2.2091"
     },
     "id": "custom.vpn_proxy",
     "name": "VPN Proxy Toggle",
     "version": "v1.0.0",
     "developer": "You",
-    "description": "Кнопка VPN в главном меню",
-    "dependencies": [
-        {
-            "id": "geode.node-ids",
-            "version": ">=v1.13.0",
-            "importance": "required"
-        }
-    ]
+    "description": "Кнопка включения прокси в меню",
+    "dependencies": {
+        "geode.node-ids": ">=v1.23.0"
+    }
 }
