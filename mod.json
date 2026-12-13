@@ -13,5 +13,10 @@
     "description": "Кнопка включения прокси в меню",
     "dependencies": {
         "geode.node-ids": ">=v1.23.0"
+    },
+    "resources": {
+        "sprites": [
+            "resources/vpn_button.png"
+        ]
     }
 }
